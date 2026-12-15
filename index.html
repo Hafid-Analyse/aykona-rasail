@@ -4,50 +4,56 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#8e0b47">
-  <title>رسائل الدفع</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="رسائل أيقونة">
+  <title>رسائل أيقونة</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon-192.png">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="busy-bar"></div>
-  <!-- شاشة الرمز السري -->
-  <section id="pinScreen" class="pin-screen" hidden>
-    <form class="pin-card" id="pinForm">
-      <div class="pin-logo">💬</div>
-      <h1>رسائل الدفع</h1>
-      <p class="muted">أدخل الرمز السري (PIN) المكتوب في ورقة الإعدادات</p>
-      <input id="pinInput" type="password" inputmode="text" autocomplete="current-password" placeholder="PIN" required>
+
+  <!-- الدخول -->
+  <section id="loginScreen" class="pin-screen" hidden>
+    <form class="pin-card" id="loginForm">
+      <img src="icon-192.png" class="pin-logo" alt="">
+      <h1>رسائل أيقونة</h1>
+      <p class="muted">رسائل الدفع والشحن للزبائن عبر واتساب</p>
+      <input id="loginName" type="text" autocomplete="username" placeholder="الاسم" required>
+      <input id="loginPin" type="password" autocomplete="current-password" placeholder="الرمز السري (PIN)" required>
       <button type="submit" class="btn primary">دخول</button>
-      <p id="pinError" class="error" hidden></p>
+      <p id="loginError" class="error" hidden></p>
+      <button type="button" class="btn ghost install-btn" hidden>⬇️ تثبيت التطبيق</button>
+      <p class="ios-hint muted small" hidden>للتثبيت على الآيفون: زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»</p>
     </form>
   </section>
 
   <!-- التطبيق -->
   <div id="app" hidden>
     <header class="topbar">
-      <div>
-        <h1>💬 رسائل الدفع</h1>
-        <p id="kashfInfo" class="sub">…</p>
+      <img src="icon-192.png" class="top-logo" alt="">
+      <div class="top-text">
+        <h1 id="topTitle">رسائل أيقونة</h1>
+        <p id="topSub" class="sub">…</p>
       </div>
+      <button class="icon-btn install-btn" title="تثبيت التطبيق" hidden>⬇️</button>
       <button id="refreshBtn" class="icon-btn" title="تحديث">⟳</button>
+      <button id="userBtn" class="user-chip" title="الحساب"></button>
     </header>
 
+    <nav class="modules" id="modules"></nav>
     <div id="confirmBox"></div>
-
-    <nav class="tabs" id="tabs">
-      <button data-tab="ready" class="active">📨 جاهزة <span class="count" id="cReady">0</span></button>
-      <button data-tab="sent">✅ أُرسلت <span class="count" id="cSent">0</span></button>
-      <button data-tab="diffs">🔍 الفروق <span class="count" id="cDiffs">0</span></button>
-      <button data-tab="settings">⚙️ نص الرسالة</button>
-    </nav>
+    <nav class="tabs" id="tabs"></nav>
 
     <main>
       <section id="tab-ready" class="tab"></section>
       <section id="tab-sent" class="tab" hidden></section>
       <section id="tab-diffs" class="tab" hidden></section>
-      <section id="tab-settings" class="tab" hidden></section>
+      <section id="tab-sready" class="tab" hidden></section>
+      <section id="tab-ssent" class="tab" hidden></section>
     </main>
 
     <div id="loading" class="loading" hidden><div class="spinner"></div></div>
