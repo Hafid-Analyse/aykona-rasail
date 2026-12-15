@@ -1,5 +1,5 @@
 /* عند رفع نسخة جديدة غيّر رقم CACHE ليتجدد الكاش عند المستخدمين */
-const CACHE = 'rasail-v2';
+const CACHE = 'rasail-v3';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -4,7 +4,9 @@ const $ = id => document.getElementById(id);
 let PIN = '';
 let DATA = null;
 let TAB = 'ready';
-let OVR = {};   // تعديلات يدوية للرصيد القبلي قبل الإرسال: id → رقم
+let OVR = {};
+const PENDING = new Set();   // دفعات أُرسلت ولم يؤكد الخادم حفظها بعد — لا تعود للظهور مع تحديث خلفي
+const UNDONE = new Set();    // رسائل تراجعنا عنها ولم يؤكد الخادم بعد   // تعديلات يدوية للرصيد القبلي قبل الإرسال: id → رقم
 
 try { PIN = localStorage.getItem('rasail_pin') || ''; } catch (e) {}
 
@@ -39,6 +41,17 @@ function toast(html, ms) {
   toast._t = setTimeout(() => { t.hidden = true; }, ms || 3500);
 }
 function loading(on) { $('loading').hidden = !on; }
+/** شريط رفيع أعلى الشاشة بدل دائرة الانتظار */
+let BUSY = 0;
+function busy(on) { BUSY = Math.max(0, BUSY + (on ? 1 : -1)); document.body.classList.toggle('busy', BUSY > 0); }
+function saveLocal(d) { try { localStorage.setItem('rasail_data', JSON.stringify(d)); } catch (e) {} }
+function readLocal() { try { return JSON.parse(localStorage.getItem('rasail_data') || 'null'); } catch (e) { return null; } }
+/** يطبّق ما قمنا به ولم يصل بعد إلى الخادم على بيانات جاءت منه */
+function mergePending(d) {
+  if (PENDING.size) d.ready = d.ready.filter(g => !PENDING.has(g.id));
+  if (UNDONE.size) d.sent = d.sent.filter(r => !UNDONE.has(r.id));
+  return d;
+}
 
 // ---------- الاتصال بالخادم ----------
 async function api(action, payload) {
@@ -81,13 +94,20 @@ async function load() {
   if (!PIN) return showPin();
   $('pinScreen').hidden = true;
   $('app').hidden = false;
-  loading(true);
+  // 1) عرض فوري لآخر بيانات محفوظة في الهاتف
+  if (!DATA) { const cached = readLocal(); if (cached) { DATA = mergePending(cached); render(); } }
+  // 2) التحديث من الخادم في الخلفية (دائرة الانتظار فقط إن لم يكن هناك شيء نعرضه)
+  if (!DATA) loading(true); else busy(true);
   try {
-    DATA = await api('data');
+    const d = await api('data');
+    saveLocal(d);
+    DATA = mergePending(d);
     render();
   } catch (e) {
-    if (e.message !== 'PIN') $('tab-ready').innerHTML = '<p class="error box">⚠️ ' + esc(e.message) + '</p>';
-  } finally { loading(false); }
+    if (e.message === 'PIN') return;
+    if (DATA) toast('⚠️ تعذّر التحديث: ' + esc(e.message) + ' — تُعرض آخر بيانات محفوظة');
+    else $('tab-ready').innerHTML = '<p class="error box">⚠️ ' + esc(e.message) + '</p>';
+  } finally { loading(false); if (DATA) busy(false); }
 }
 $('refreshBtn').addEventListener('click', load);
 
@@ -141,9 +161,9 @@ function renderConfirm() {
   $('cutBtn').addEventListener('click', async () => {
     const v = $('cutDate').value;
     if (!v) return;
-    loading(true);
+    $('cutBtn').disabled = true; busy(true);
     try { await api('confirmCutoff', { date: v }); toast('✓ تم تأكيد الكشف'); await load(); }
-    catch (e) { toast('⚠️ ' + esc(e.message)); } finally { loading(false); }
+    catch (e) { toast('⚠️ ' + esc(e.message)); $('cutBtn').disabled = false; } finally { busy(false); }
   });
 }
 
@@ -227,14 +247,19 @@ async function markSent(id) {
   const u = $('undoLast'); if (u) u.addEventListener('click', () => undo(id));
   const payload = { id: id, text: text };
   if (OVR[id] !== undefined) payload.before = OVR[id];
+  PENDING.add(id); UNDONE.delete(id); saveLocal(DATA); busy(true);
   try { await api('markSent', payload); delete OVR[id]; }
-  catch (e) { toast('⚠️ لم يُحفظ الإرسال: ' + esc(e.message)); load(); }
+  catch (e) { toast('⚠️ لم يُحفظ الإرسال: ' + esc(e.message)); PENDING.delete(id); load(); }
+  finally { PENDING.delete(id); busy(false); }
 }
 
 async function undo(id) {
-  loading(true);
-  try { await api('undo', { id: id }); toast('↩️ أُعيدت إلى الجاهزة'); await load(); }
-  catch (e) { toast('⚠️ ' + esc(e.message)); } finally { loading(false); }
+  // فوري: تختفي من "أُرسلت"، وتعود إلى "جاهزة" بالحساب الصحيح بعد رد الخادم
+  UNDONE.add(id); PENDING.delete(id);
+  DATA.sent = DATA.sent.filter(r => r.id !== id);
+  render(); toast('↩️ تراجعت — تعود إلى الجاهزة خلال لحظات'); busy(true);
+  try { await api('undo', { id: id }); UNDONE.delete(id); await load(); }
+  catch (e) { UNDONE.delete(id); toast('⚠️ ' + esc(e.message)); load(); } finally { busy(false); }
 }
 
 function renderSent() {
@@ -280,14 +305,12 @@ function renderSettings() {
     t.value = t.value.slice(0, p) + ins + t.value.slice(p); t.focus(); upd();
   }));
   $('sSave').addEventListener('click', async () => {
-    loading(true);
-    try {
-      await api('saveTemplate', { template: $('sTpl').value, company: $('sCompany').value });
-      DATA.template = $('sTpl').value; DATA.company = $('sCompany').value;
-      renderReady(); toast('💾 حُفظ النص');
-    } catch (e) { toast('⚠️ ' + esc(e.message)); } finally { loading(false); }
+    DATA.template = $('sTpl').value; DATA.company = $('sCompany').value;
+    renderReady(); saveLocal(DATA); toast('💾 حُفظ النص'); busy(true);
+    try { await api('saveTemplate', { template: DATA.template, company: DATA.company }); }
+    catch (e) { toast('⚠️ لم يُحفظ النص في الخادم: ' + esc(e.message)); } finally { busy(false); }
   });
-  $('sLogout').addEventListener('click', () => { try { localStorage.removeItem('rasail_pin'); } catch (e) {} PIN = ''; showPin(); });
+  $('sLogout').addEventListener('click', () => { try { localStorage.removeItem('rasail_pin'); localStorage.removeItem('rasail_data'); } catch (e) {} PIN = ''; DATA = null; showPin(); });
 }
 
 // ---------- التبويبات ----------
@@ -301,7 +324,9 @@ $('tabs').addEventListener('click', e => {
 });
 
 // عند الرجوع من واتساب: تحديث صامت
-document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA && PIN) api('data').then(d => { DATA = d; render(); }).catch(() => {}); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && DATA && PIN) { busy(true); api('data').then(d => { saveLocal(d); DATA = mergePending(d); render(); }).catch(() => {}).finally(() => busy(false)); }
+});
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 load();
