@@ -376,3 +376,7 @@ body.busy .busy-bar { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.bubble code { font-family: ui-monospace, 'Courier New', monospace; background: rgba(0, 0, 0, .07); border-radius: 5px; padding: 1px 5px; font-size: 14px; direction: ltr; unicode-bidi: isolate; }
+body.dark .bubble code { background: rgba(255, 255, 255, .12); }
+.bubble b { font-weight: 800; }

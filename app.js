@@ -98,9 +98,22 @@ function waLink(num, text) {
   return 'intent://send?phone=' + intl + '&text=' + encodeURIComponent(text) +
     '#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
 }
+/**
+ * تعبئة نص الرسالة. كل سطر يبدأ بعلامة اتجاه (RLM) حتى يعرضه واتساب من اليمين
+ * ولا يختلط الاسم اللاتيني أو الرقم بالكلام العربي.
+ */
 function fill(tpl, map) {
   return String(tpl || '').replace(/\{([^}]+)\}/g, (m, k) => (k in map ? map[k] : m))
-    .replace(/[ \t]+\n/g, '\n').replace(/[ \t]+$/g, '').trim();
+    .replace(/[ \t]+\n/g, '\n').replace(/[ \t]+$/g, '').trim()
+    .split('\n').map(l => l.trim() ? '\u200F' + l : l).join('\n');
+}
+/** عرض تنسيق واتساب في المعاينة: *عريض* _مائل_ ~مشطوب~ `مميّز` */
+function waFormat(text) {
+  return esc(text)
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/(^|[\s\u200F(])\*([^*\n]+)\*(?=$|[\s.,:)!؟،])/gm, '$1<b>$2</b>')
+    .replace(/(^|[\s\u200F(])_([^_\n]+)_(?=$|[\s.,:)!؟،])/gm, '$1<i>$2</i>')
+    .replace(/(^|[\s\u200F(])~([^~\n]+)~(?=$|[\s.,:)!؟،])/gm, '$1<s>$2</s>');
 }
 
 // ============================================================
@@ -534,7 +547,7 @@ function openSheet(key) {
   $('chatAvatar').outerHTML = avatar(g.name).replace('class="avatar"', 'class="avatar chat-avatar" id="chatAvatar"');
   $('chatName').textContent = g.name;
   $('chatPhone').textContent = g.phones.join(' · ') || 'لا يوجد رقم';
-  $('chatBubble').innerHTML = esc(text) + '<span class="meta">' + p(now.getHours()) + ':' + p(now.getMinutes()) + ' ' + ic('check') + '</span>';
+  $('chatBubble').innerHTML = waFormat(text) + '<span class="meta">' + p(now.getHours()) + ':' + p(now.getMinutes()) + ' ' + ic('check') + '</span>';
   $('sheetActions').innerHTML = actionsHtml(kind, g).replace('<div class="t-actions">', '<div class="t-actions" style="padding:0;width:100%">')
     .replace(/<button class="mini" data-preview[^]*?<\/button>/, '');
   $('sheet').hidden = false; $('sheet').classList.remove('closing');
