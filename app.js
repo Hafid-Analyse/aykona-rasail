@@ -1,6 +1,7 @@
 /* رسائل أيقونة — للتنفيذ فقط: الدفعات + الشحنات (المستخدمون ونصوص الرسائل تُدار من الشيت) */
 const API = (window.RASAIL_CONFIG || {}).API_URL;
 const $ = id => document.getElementById(id);
+const APP_VERSION = 'v12';
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let AUTH = { user: '', pin: '' };
@@ -256,7 +257,7 @@ function render() {
   if (!mods.some(m => m[0] === MOD)) MOD = mods[0][0];
   if (!TABS[MOD].some(t => t[0] === TAB)) TAB = TABS[MOD][0][0];
   const u = DATA.user;
-  $('userBtn').innerHTML = esc(u.name) + ' · ' + esc(u.role) + ' ' + ic('logout');
+  $('userBtn').innerHTML = esc(u.name) + ' · ' + esc(u.role) + ' · ' + APP_VERSION + ' ' + ic('logout');
 
   renderChrome();
   if (MOD === 'pay') renderPay(); else renderShip();
