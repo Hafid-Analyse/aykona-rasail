@@ -474,14 +474,16 @@ function sendFly(key, fromEl) {
   plane.setAttribute('class', 'fly-plane'); plane.innerHTML = '<use href="#i-plane"/>';
   plane.style.left = (r.left + r.width / 2 - 17) + 'px'; plane.style.top = (r.top + r.height / 2 - 17) + 'px';
   document.body.appendChild(plane);
-  setTimeout(() => plane.remove(), 950);
+  setTimeout(() => plane.remove(), 600);
+  const h = card.offsetHeight;                     // نقيس قبل الطيران حتى لا يتقطع الإغلاق
   card.classList.add('flying');
+  // يبدأ إغلاق المكان والبطاقة ما زالت تطير، فتبدو الحركة متصلة
   setTimeout(() => {
-    card.style.height = card.offsetHeight + 'px';
+    card.style.height = h + 'px';
     card.classList.add('collapse');
-    requestAnimationFrame(() => { card.style.height = '0px'; card.style.marginBottom = '0px'; });
-    setTimeout(() => markSent(key), 330);
-  }, 600);
+    requestAnimationFrame(() => requestAnimationFrame(() => { card.style.height = '0px'; card.style.marginBottom = '0px'; }));
+    setTimeout(() => markSent(key), 270);
+  }, 260);
 }
 
 async function markSent(key) {

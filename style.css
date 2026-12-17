@@ -274,19 +274,19 @@ main { padding: 6px 14px calc(100px + env(safe-area-inset-bottom)); max-width: 7
 .copy { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 2px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 14px; padding: 11px; font-weight: 700; cursor: pointer; }
 
 /* ✈️ اللحظة المميزة: البطاقة تُطوى وتطير */
-.ticket.flying { animation: fly .7s cubic-bezier(.55, 0, .7, .2) forwards; pointer-events: none; }
+.ticket.flying { animation: fly .42s cubic-bezier(.5, 0, .85, .35) forwards; pointer-events: none; will-change: transform, opacity; }
 @keyframes fly {
-  0% { transform: none; }
-  25% { transform: scale(.94) rotate(1.5deg); }
-  100% { transform: translate(-115vw, -90px) rotate(-14deg) scale(.55); opacity: 0; }
+  0% { transform: translateZ(0); }
+  18% { transform: scale(.96) rotate(1deg); }
+  100% { transform: translate3d(-115%, -40px, 0) rotate(-10deg) scale(.6); opacity: 0; }
 }
-.fly-plane { position: fixed; z-index: 60; width: 34px; height: 34px; color: var(--sun); pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.25)); animation: planeGo .9s cubic-bezier(.5, 0, .6, 1) forwards; }
+.fly-plane { position: fixed; z-index: 60; width: 34px; height: 34px; color: var(--sun); pointer-events: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.25)); animation: planeGo .55s cubic-bezier(.45, 0, .7, .4) forwards; will-change: transform, opacity; }
 @keyframes planeGo {
   0% { transform: translate(0, 0) rotate(-135deg) scale(.6); opacity: 0; }
   20% { opacity: 1; transform: translate(-20px, -10px) rotate(-135deg) scale(1.1); }
   100% { transform: translate(-90vw, -55vh) rotate(-150deg) scale(.7); opacity: 0; }
 }
-.collapse { transition: height .35s var(--ease), margin .35s var(--ease); overflow: hidden; }
+.collapse { transition: height .26s var(--ease), margin .26s var(--ease); overflow: hidden; }
 
 /* ===================== القوائم ===================== */
 .row {
@@ -397,3 +397,7 @@ body.settled .ticket:not(.flying), body.settled .row { animation: none; }
 .regions button.zero { opacity: .55; }
 .regions button.active { background: var(--rose); border-color: var(--rose); color: #fff; box-shadow: 0 6px 14px -8px var(--rose); }
 .regions button.active .num { background: var(--sun); color: #3A1230; }
+
+/* البطاقة الطائرة والطائرة الصغيرة لا يجب أن توسّعا الصفحة أفقياً (كانت الشاشة كلها تنزلق يساراً) */
+html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
+main, .tab { overflow-x: clip; }
