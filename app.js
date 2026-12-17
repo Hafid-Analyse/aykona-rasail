@@ -11,6 +11,11 @@ let OVR = {};             // تعديلات يدوية للرصيد القبلي
 const PENDING = new Set();
 const UNDONE = new Set();
 let LAST_COUNT = null;
+let REG = { pay: '', ship: '' };   // فلتر المنطقة لكل قسم ('' = الكل)
+try { REG = Object.assign(REG, JSON.parse(localStorage.getItem('rasail_reg') || '{}')); } catch (e) {}
+const regOf = x => x.region || 'بلا منطقة';
+/** القائمة بعد فلتر المنطقة الحالي */
+const vis = list => REG[MOD] ? list.filter(x => regOf(x) === REG[MOD]) : list;
 
 try { AUTH = JSON.parse(localStorage.getItem('rasail_auth') || 'null') || AUTH; } catch (e) {}
 try { MOD = localStorage.getItem('rasail_mod') || 'pay'; } catch (e) {}
@@ -253,6 +258,15 @@ function render() {
   const u = DATA.user;
   $('userBtn').innerHTML = esc(u.name) + ' · ' + esc(u.role) + ' ' + ic('logout');
 
+  renderChrome();
+  if (MOD === 'pay') renderPay(); else renderShip();
+  renderHero();
+  // بعد أول عرض لا تُعاد حركة دخول البطاقات (حتى لا تبدو الصفحة وكأنها أُعيد تحميلها)
+  setTimeout(() => document.body.classList.add('settled'), 900);
+}
+/** الأقسام والتبويبات والعدّادات وفلتر المناطق — دون لمس القوائم */
+function renderChrome() {
+  const mods = allowedMods();
   // الأقسام بمقبض ينزلق
   const seg = $('modules');
   seg.hidden = mods.length < 2;
@@ -269,13 +283,29 @@ function render() {
   $('tabs').innerHTML = tabs.map(t => '<button data-tab="' + t[0] + '" class="' + (t[0] === TAB ? 'active' : '') + '">' + t[1] +
     '<span class="cnt" id="c-' + t[0] + '"></span></button>').join('') + '<span class="tab-line"></span>';
   document.querySelectorAll('.tab').forEach(s => { s.hidden = s.id !== 'tab-' + TAB; });
-
-  if (MOD === 'pay') renderPay(); else renderShip();
+  if (MOD === 'pay') { const d = DATA.pay; setCount('ready', vis(d.ready).length); setCount('sent', vis(d.sent).length); setCount('diffs', d.diffs.length, true); }
+  else { const d = DATA.ship; setCount('sready', vis(d.ready).length); setCount('ssent', vis(d.sent).length); }
+  renderRegions();
   renderHero();
+}
+
+/** شرائح المناطق: الكل · CNT · OUST … مع عدد المنتظر في كل منطقة */
+function renderRegions() {
+  const box = MOD === 'pay' ? DATA.pay : DATA.ship, bar = $('regions');
+  const showOn = MOD === 'pay' ? ['ready', 'sent'] : ['sready', 'ssent'];
+  const counts = {};
+  box.ready.forEach(x => { counts[regOf(x)] = (counts[regOf(x)] || 0) + 1; });
+  box.sent.forEach(x => { if (!(regOf(x) in counts)) counts[regOf(x)] = 0; });
+  const regs = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
+  if (REG[MOD] && !(REG[MOD] in counts)) REG[MOD] = '';
+  bar.hidden = regs.length < 2 || showOn.indexOf(TAB) === -1;
+  bar.innerHTML = [['', 'الكل', box.ready.length]].concat(regs.map(r => [r, r, counts[r]])).map(r =>
+    '<button data-reg="' + esc(r[0]) + '" class="' + (r[0] === REG[MOD] ? 'active' : '') + (r[2] ? '' : ' zero') + '">' + esc(r[1]) +
+    '<span class="num">' + r[2] + '</span></button>').join('');
 }
 function renderHero() {
   const box = MOD === 'pay' ? DATA.pay : DATA.ship;
-  const n = box.ready.length;
+  const n = vis(box.ready).length;
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const sentToday = box.sent.filter(r => new Date(r.sentAt) >= today).length;
   let sub = MOD === 'pay'
@@ -289,7 +319,7 @@ function renderHero() {
     el.innerHTML = '<div class="hc-done">' + ic('check') + 'لا شيء ينتظر — أحسنت</div><div class="hc-sub">' + esc(sub) + '</div>';
   } else {
     el.innerHTML = '<div class="hc-big"><span class="hc-num num" id="hcNum">' + n + '</span><span class="hc-label">' +
-      (MOD === 'pay' ? 'رسالة دفع تنتظر الإرسال' : 'رسالة شحن تنتظر الإرسال') + '</span></div><div class="hc-sub">' + esc(sub) + '</div>';
+      (MOD === 'pay' ? 'رسالة دفع تنتظر الإرسال' : 'رسالة شحن تنتظر الإرسال') + (REG[MOD] ? ' في ' + esc(REG[MOD]) : '') + '</span></div><div class="hc-sub">' + esc(sub) + '</div>';
     if (LAST_COUNT !== null && LAST_COUNT !== n && !REDUCED) $('hcNum').classList.add('bump');
   }
   LAST_COUNT = n;
@@ -304,6 +334,15 @@ $('modules').addEventListener('click', e => {
   try { localStorage.setItem('rasail_mod', MOD); } catch (er) {}
   render(); window.scrollTo({ top: 0, behavior: 'smooth' });
 });
+$('regions').addEventListener('click', e => {
+  const b = e.target.closest('[data-reg]'); if (!b) return;
+  REG[MOD] = b.dataset.reg;
+  try { localStorage.setItem('rasail_reg', JSON.stringify(REG)); } catch (er) {}
+  document.body.classList.remove('settled');      // حركة دخول خفيفة للقائمة المفلترة
+  renderChrome();
+  if (MOD === 'pay') { renderReady(); renderSent(); } else renderShip();
+  setTimeout(() => document.body.classList.add('settled'), 700);
+});
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   TAB = b.dataset.tab;
@@ -311,6 +350,7 @@ $('tabs').addEventListener('click', e => {
   $('tabs').style.setProperty('--i', tabs.findIndex(t => t[0] === TAB));
   document.querySelectorAll('#tabs [data-tab]').forEach(x => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach(s => { s.hidden = s.id !== 'tab-' + TAB; });
+  renderRegions();
 });
 
 // ============================================================
@@ -324,8 +364,6 @@ function payText(g) {
   });
 }
 function renderPay() {
-  const d = DATA.pay;
-  setCount('ready', d.ready.length); setCount('sent', d.sent.length); setCount('diffs', d.diffs.length, true);
   renderConfirm(); renderReady(); renderSent(); renderDiffs();
 }
 function renderConfirm() {
@@ -373,11 +411,12 @@ function renderReady() {
   const d = DATA.pay, el = $('tab-ready');
   applyOverrides();
   if (d.needsConfirm) { el.innerHTML = emptyHtml('alert', 'أكّد الكشف أولاً', 'اختر في الأعلى تاريخ آخر دفعة أدخلتها في البرنامج.'); return; }
-  if (!d.ready.length) { el.innerHTML = emptyHtml('plane', 'كل رسائل الدفع أُرسلت', 'تظهر هنا كل دفعة جديدة تصل في التقارير اليومية.'); return; }
-  el.innerHTML = groupByDay(d.ready, (g, i) =>
+  const list = vis(d.ready);
+  if (!list.length) { el.innerHTML = emptyHtml('plane', REG.pay ? 'لا دفعات تنتظر في ' + esc(REG.pay) : 'كل رسائل الدفع أُرسلت', 'تظهر هنا كل دفعة جديدة تصل في التقارير اليومية.'); return; }
+  el.innerHTML = groupByDay(list, (g, i) =>
     '<article class="ticket' + (g.warn && g.warn.length ? ' warned' : '') + '" data-key="p:' + esc(g.id) + '" style="--d:' + Math.min(i, 12) + '">' +
       '<div class="t-top">' + avatar(g.name) +
-        '<div class="t-who"><div class="t-name">' + esc(g.name) + '</div><div class="t-meta">' + esc(g.code) +
+        '<div class="t-who"><div class="t-name">' + esc(g.name) + '</div><div class="t-meta">' + esc(g.code) + (g.region ? ' · ' + esc(g.region) : '') +
           (g.reps && g.reps.length ? ' · ' + esc(g.reps.join('، ')) : '') + (g.rows.length > 1 ? ' · ' + g.rows.length + ' دفعات' : '') + '</div></div>' +
         '<div class="t-amount">' + N(money(g.amount)) + '<small>دج مستلمة</small></div></div>' +
       '<div class="perf"><i></i><i></i></div>' +
@@ -403,16 +442,21 @@ function actionsHtml(kind, g) {
   const key = kind + ':' + g.id, text = kind === 'p' ? payText(g) : shipText(g);
   return '<div class="t-actions">' +
     (g.phones.length
-      ? g.phones.map(p => '<a class="wa" href="' + esc(waLink(p, text)) + '" target="_blank" rel="noopener" data-send="' + esc(key) + '">' + ic('wa') + N(esc(p)) + '</a>').join('')
+      ? g.phones.map(p => '<a class="wa" href="' + esc(waLink(p, text)) + '" data-send="' + esc(key) + '">' + ic('wa') + N(esc(p)) + '</a>').join('')
       : '<button class="copy" data-copy="' + esc(key) + '">' + ic('copy') + 'نسخ النص (لا يوجد رقم)</button>') +
     '<button class="mini" data-preview="' + esc(key) + '" title="معاينة الرسالة">' + ic('eye') + '</button>' +
     '<button class="mini ok" data-mark="' + esc(key) + '" title="أُرسلت (دون فتح واتساب)">' + ic('check') + '</button></div>';
 }
 function bindActions(el) {
-  el.querySelectorAll('[data-send]').forEach(a => a.addEventListener('click', () => sendFly(a.dataset.send, a)));
+  el.querySelectorAll('[data-send]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openWa(a.href); sendFly(a.dataset.send, a); }));
   el.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => sendFly(b.dataset.mark, b)));
   el.querySelectorAll('[data-preview]').forEach(b => b.addEventListener('click', () => openSheet(b.dataset.preview)));
   el.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copy)));
+}
+/** فتح واتساب دون صفحة وسيطة: على أندرويد ينتقل مباشرة إلى التطبيق والصفحة باقية خلفه */
+function openWa(href) {
+  if (/^intent:/.test(href)) window.location.href = href;
+  else window.open(href, '_blank', 'noopener');
 }
 function splitKey(k) { const i = k.indexOf(':'); return [k.slice(0, i), k.slice(i + 1)]; }
 function findItem(key) { const [kind, id] = splitKey(key); return (kind === 'p' ? DATA.pay : DATA.ship).ready.find(x => x.id === id); }
@@ -449,12 +493,12 @@ async function markSent(key) {
   box.ready = box.ready.filter(x => x.id !== id);
   box.sent.unshift(kind === 'p'
     ? { id: g.id, code: g.code, name: g.name, date: g.date, amount: g.amount, kashf: g.kashf, before: g.before, after: g.after,
-        phone: g.phones.join(' / '), sentAt: new Date().toISOString(), manual: !!g.manual, sender: AUTH.user }
+        phone: g.phones.join(' / '), sentAt: new Date().toISOString(), manual: !!g.manual, sender: AUTH.user, region: g.region }
     : { id: g.id, code: g.code, name: g.name, date: g.date, colis: g.colis, transport: g.transport,
-        phone: g.phones.join(' / '), sentAt: new Date().toISOString(), sender: AUTH.user });
+        phone: g.phones.join(' / '), sentAt: new Date().toISOString(), sender: AUTH.user, region: g.region });
   PENDING.add(key); UNDONE.delete(key);
-  render(); saveLocal();
-  if (!box.ready.length) confetti();
+  afterSend(kind); saveLocal();
+  if (!vis(box.ready).length) confetti();
   toast('أُرسلت إلى ' + esc(g.name), 6000, { label: ic('undo') + 'تراجع', run: () => undo(key) });
   const payload = { id: id, text: text };
   if (kind === 'p' && OVR[id] !== undefined) payload.before = OVR[id];
@@ -462,6 +506,18 @@ async function markSent(key) {
   try { await api(kind === 'p' ? 'markSent' : 'shipSent', payload); if (kind === 'p') delete OVR[id]; }
   catch (e) { toast('لم يُحفظ الإرسال: ' + esc(e.message), 5000); PENDING.delete(key); load(); }
   finally { PENDING.delete(key); busy(false); }
+}
+/** بعد الإرسال: نحدّث العدّادات وقائمة "أُرسلت" فقط، والبطاقة نفسها خرجت بحركتها — لا إعادة رسم للصفحة */
+function afterSend(kind) {
+  const el = document.querySelector('.ticket.collapse, .ticket.flying');
+  if (el) el.remove();
+  document.querySelectorAll('.tab .day').forEach(d => {
+    const n = d.nextElementSibling;
+    if (!n || n.classList.contains('day')) d.remove();
+  });
+  renderChrome();
+  if (kind === 'p') { renderSent(); if (!vis(DATA.pay.ready).length) renderReady(); }
+  else { renderShipSent(); if (!vis(DATA.ship.ready).length) renderShipReady(); }
 }
 async function undo(key) {
   const [kind, id] = splitKey(key);
@@ -489,7 +545,7 @@ function bindUndo(el) {
 }
 function renderSent() {
   const el = $('tab-sent');
-  el.innerHTML = sentList('p', DATA.pay.sent, r => 'دفعة ' + esc(dmy(r.date)) + ' · ' + N(money(r.amount)) + ' دج · الرصيد بعدها ' + N(money(r.after)) +
+  el.innerHTML = sentList('p', vis(DATA.pay.sent), r => 'دفعة ' + esc(dmy(r.date)) + ' · ' + N(money(r.amount)) + ' دج · الرصيد بعدها ' + N(money(r.after)) +
     (r.manual ? ' <span class="tag">معدّل يدوياً' + (r.computedBefore != null ? ' (المحسوب ' + N(money(r.computedBefore)) + ')' : '') + '</span>' : ''));
   bindUndo(el);
 }
@@ -515,16 +571,17 @@ function shipText(g) {
   });
 }
 function renderShip() {
-  const d = DATA.ship;
   $('confirmBox').innerHTML = '';
-  setCount('sready', d.ready.length); setCount('ssent', d.sent.length);
-  const el = $('tab-sready');
-  if (!d.ready.length) el.innerHTML = emptyHtml('truck', 'كل رسائل الشحن أُرسلت', 'تظهر هنا كل شحنة يُكتب تاريخ خروجها في GLOBAL 26.');
+  renderShipReady(); renderShipSent();
+}
+function renderShipReady() {
+  const d = DATA.ship, el = $('tab-sready'), list = vis(d.ready);
+  if (!list.length) el.innerHTML = emptyHtml('truck', REG.ship ? 'لا شحنات تنتظر في ' + esc(REG.ship) : 'كل رسائل الشحن أُرسلت', 'تظهر هنا كل شحنة يُكتب تاريخ خروجها في GLOBAL 26.');
   else {
-    el.innerHTML = groupByDay(d.ready, (g, i) =>
+    el.innerHTML = groupByDay(list, (g, i) =>
       '<article class="ticket ship' + (g.warn && g.warn.length ? ' warned' : '') + '" data-key="s:' + esc(g.id) + '" style="--d:' + Math.min(i, 12) + '">' +
         '<div class="t-top">' + avatar(g.name) +
-          '<div class="t-who"><div class="t-name">' + esc(g.name) + '</div><div class="t-meta">' + esc([g.code, g.ville, g.wilaya].filter(Boolean).join(' · ')) + '</div></div>' +
+          '<div class="t-who"><div class="t-name">' + esc(g.name) + '</div><div class="t-meta">' + esc([g.code, g.region, g.ville].filter(Boolean).join(' · ')) + '</div></div>' +
           '<div class="t-amount">' + N(esc(g.colis || '—')) + '<small>طرود</small></div></div>' +
         '<div class="perf"><i></i><i></i></div>' +
         '<div class="ship-line"><span class="pill">' + ic('truck') + esc(g.transport || 'بلا ناقل') + '</span>' +
@@ -532,8 +589,10 @@ function renderShip() {
         warnsHtml(g.warn) + actionsHtml('s', g) + '</article>');
     bindActions(el);
   }
+}
+function renderShipSent() {
   const sl = $('tab-ssent');
-  sl.innerHTML = sentList('s', d.sent, r => 'شحنة ' + esc(dmy(r.date)) + ' · ' + N(esc(r.colis || '')) + ' · ' + esc(r.transport || ''));
+  sl.innerHTML = sentList('s', vis(DATA.ship.sent), r => 'شحنة ' + esc(dmy(r.date)) + ' · ' + N(esc(r.colis || '')) + ' · ' + esc(r.transport || ''));
   bindUndo(sl);
 }
 
@@ -551,7 +610,9 @@ function openSheet(key) {
   $('sheetActions').innerHTML = actionsHtml(kind, g).replace('<div class="t-actions">', '<div class="t-actions" style="padding:0;width:100%">')
     .replace(/<button class="mini" data-preview[^]*?<\/button>/, '');
   $('sheet').hidden = false; $('sheet').classList.remove('closing');
-  $('sheetActions').querySelectorAll('[data-send],[data-mark]').forEach(a => a.addEventListener('click', () => {
+  $('sheetActions').querySelectorAll('[data-send],[data-mark]').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    if (a.dataset.send) openWa(a.href);
     closeSheet(); setTimeout(() => sendFly(a.dataset.send || a.dataset.mark), 260);
   }));
   $('sheetActions').querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copy)));

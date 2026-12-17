@@ -380,3 +380,20 @@ body.busy .busy-bar { opacity: 1; }
 .bubble code { font-family: ui-monospace, 'Courier New', monospace; background: rgba(0, 0, 0, .07); border-radius: 5px; padding: 1px 5px; font-size: 14px; direction: ltr; unicode-bidi: isolate; }
 body.dark .bubble code { background: rgba(255, 255, 255, .12); }
 .bubble b { font-weight: 800; }
+
+/* بعد أول عرض: لا تُعاد حركة دخول البطاقات */
+body.settled .ticket:not(.flying), body.settled .row { animation: none; }
+
+/* فلتر المناطق */
+.regions { display: flex; gap: 8px; overflow-x: auto; padding: 12px 14px 4px; scrollbar-width: none; max-width: 760px; margin: 0 auto; }
+.regions::-webkit-scrollbar { display: none; }
+.regions button {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  border: 2px solid var(--line); background: var(--card); color: var(--ink); font-family: 'Cairo', sans-serif; font-weight: 800; font-size: 13.5px;
+  transition: transform .25s var(--spring), background .2s, color .2s, border-color .2s;
+}
+.regions button:active { transform: scale(.92); }
+.regions button .num { font-size: 12px; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--sand); color: var(--ink); }
+.regions button.zero { opacity: .55; }
+.regions button.active { background: var(--rose); border-color: var(--rose); color: #fff; box-shadow: 0 6px 14px -8px var(--rose); }
+.regions button.active .num { background: var(--sun); color: #3A1230; }
