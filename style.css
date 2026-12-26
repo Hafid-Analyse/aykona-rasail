@@ -401,3 +401,8 @@ body.settled .ticket:not(.flying), body.settled .row { animation: none; }
 /* البطاقة الطائرة والطائرة الصغيرة لا يجب أن توسّعا الصفحة أفقياً (كانت الشاشة كلها تنزلق يساراً) */
 html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
 main, .tab { overflow-x: clip; }
+
+/* حالة الدفعة في البرنامج */
+.state { margin: 6px 16px 0; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); }
+.state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--wa); }
+.state.out::before { background: #E5A100; }

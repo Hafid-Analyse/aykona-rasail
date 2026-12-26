@@ -1,7 +1,7 @@
 /* رسائل أيقونة — للتنفيذ فقط: الدفعات + الشحنات (المستخدمون ونصوص الرسائل تُدار من الشيت) */
 const API = (window.RASAIL_CONFIG || {}).API_URL;
 const $ = id => document.getElementById(id);
-const APP_VERSION = 'v12';
+const APP_VERSION = 'v13';
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let AUTH = { user: '', pin: '' };
@@ -310,7 +310,7 @@ function renderHero() {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const sentToday = box.sent.filter(r => new Date(r.sentAt) >= today).length;
   let sub = MOD === 'pay'
-    ? (box.cutoff ? 'الدفعات مُدخلة في البرنامج حتى ' + dmy(box.cutoff.date) : 'لم يُؤكَّد أي كشف بعد')
+    ? (box.export ? 'الكشف: تصدير ' + dmy(box.export.date) : 'لا يوجد كشف بعد')
     : 'الشحنات التي خرجت ابتداءً من ' + dmy(box.start);
   if (sentToday) sub = 'أرسلت اليوم ' + sentToday + ' · ' + sub;
   const el = $('heroCount');
@@ -426,7 +426,8 @@ function renderReady() {
         '<span class="op">−</span><span class="chip-pay">' + N(money(g.amount)) + '</span><span class="op">=</span>' +
         '<span class="chip-new">' + N(money(g.after)) + '</span>' +
         (g.manual ? '<button class="reset" data-reset="' + esc(g.id) + '">الرجوع إلى ' + N(money(g._origBefore)) + '</button>' : '') +
-      '</div>' + warnsHtml(g.warn) + actionsHtml('p', g) + '</article>');
+      '</div>' + (g.entered === undefined ? '' : '<div class="state ' + (g.entered ? 'in' : 'out') + '">' +
+        (g.entered ? 'مُدخلة في البرنامج — محسوبة من الكشف' : 'لم تُدخل في البرنامج بعد — مطروحة من الكشف') + '</div>') + warnsHtml(g.warn) + actionsHtml('p', g) + '</article>');
   el.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => {
     const g = d.ready.find(x => x.id === b.dataset.edit);
     const v = prompt('الرصيد قبل هذه الدفعة — ' + g.name + '\nالدفعة (' + money(g.amount) + ') تبقى كما هي، والرصيد الجديد يُحسب تلقائياً.', money(g.before));
